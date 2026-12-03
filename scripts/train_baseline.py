@@ -57,6 +57,11 @@ def parse_args() -> argparse.Namespace:
         help="directory containing train.csv, dev.csv, and scorer/score.py",
     )
     parser.add_argument(
+        "--train-csv",
+        type=Path,
+        help="optional train-only CSV override for documented augmentation experiments",
+    )
+    parser.add_argument(
         "--model-dir",
         type=Path,
         help="local directory for the trained model and tokenizer",
@@ -156,7 +161,7 @@ def official_dev_score(
 def main() -> int:
     args = parse_args()
     data_dir = args.data_dir.resolve()
-    train_csv = data_dir / "train.csv"
+    train_csv = args.train_csv.resolve() if args.train_csv else data_dir / "train.csv"
     dev_csv = data_dir / "dev.csv"
     scorer = data_dir / "scorer" / "score.py"
     for required in (train_csv, dev_csv, scorer):
@@ -250,6 +255,7 @@ def main() -> int:
         "model_revision": args.model_revision or getattr(model.config, "_commit_hash", None),
         "model_parameters": parameter_count,
         "train_rows": len(train),
+        "train_csv": str(train_csv),
         "dev_rows": len(dev),
         "settings": {
             "max_length": args.max_length,
