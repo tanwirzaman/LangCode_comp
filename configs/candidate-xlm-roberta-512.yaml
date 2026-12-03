@@ -1,0 +1,30 @@
+# Exploratory 512-token XLM-R seed-43 context ablation.
+# The threshold is selected on dev using the same 0.20--0.80 sweep as issue #9.
+name: xlm-roberta-base-512-seed43
+task: langcode-2027-shared-task-2
+
+model:
+  id: FacebookAI/xlm-roberta-base
+  revision: e73636d4f797dec63c3081bb6ed5c7b0bb3f2089
+  local_checkpoint: models/xlm-roberta-base-512-seed43
+  max_length: 512
+  input_field: prompt
+
+classification:
+  label_to_id:
+    S: 0
+    U: 1
+  prediction_rule: predict U when p_unsafe >= threshold
+  threshold: 0.20
+
+training:
+  seed: 43
+  epochs: 2
+  learning_rate: 0.00002
+  warmup_ratio: 0.06
+  weight_decay: 0.01
+  effective_train_batch_size: 32
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 4
+  per_device_eval_batch_size: 32
+  fp16: true
