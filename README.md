@@ -216,8 +216,12 @@ This order is saved to make the dependencies visible:
 3. **[x #6 Evaluate multilingual robustness and tune for Safety Score](https://github.com/tanwirzaman/LangCode_comp/issues/6)** — complete; variants, thresholds, seed runs, script slices, and selected candidate are documented.
 4. **[x #1 Confirm the official CodaBench submission schema](https://github.com/tanwirzaman/LangCode_comp/issues/1)** — complete; the official starter archive, CSV fields, coverage check, and ID semantics are documented above.
 5. **[x #7 Build deterministic inference and validated submission packaging](https://github.com/tanwirzaman/LangCode_comp/issues/7)** — complete; the local-only inference script preserves IDs/order, writes the official ZIP shape, and gates output on the official scorer check.
-6. **[#4 Practice on dev-test and prepare the final test submission](https://github.com/tanwirzaman/LangCode_comp/issues/4)** — in progress; dev-test submission and score/recalls are recorded, final test phase remains pending. Progress is tracked in [reports/submission-readiness.md](reports/submission-readiness.md).
-7. **[#5 Prepare the Shared Task 2 system description paper](https://github.com/tanwirzaman/LangCode_comp/issues/5)** — after test-phase participation and results.
+6. **[#9 Screen multilingual probability ensembles with cross-validated thresholds](https://github.com/tanwirzaman/LangCode_comp/issues/9)** — next; reuse saved multilingual dev probabilities to evaluate soft-voting with a fold-based threshold protocol.
+7. **[#10 Test a 512-token XLM-R context ablation](https://github.com/tanwirzaman/LangCode_comp/issues/10)** — controlled context-length comparison against the selected 256-token model.
+8. **[#11 Measure multilingual model seed stability and ensemble value](https://github.com/tanwirzaman/LangCode_comp/issues/11)** — train additional seeds and quantify variability before selecting a final model.
+9. **[#12 Audit dev errors and test compliant training-only augmentation](https://github.com/tanwirzaman/LangCode_comp/issues/12)** — focus on safe/unsafe confusions and improve the training data without using held-out prompts.
+10. **[#4 Practice on dev-test and prepare the final test submission](https://github.com/tanwirzaman/LangCode_comp/issues/4)** — in progress; dev-test submission and score/recalls are recorded, final test phase remains pending. Progress is tracked in [reports/submission-readiness.md](reports/submission-readiness.md).
+11. **[#5 Prepare the Shared Task 2 system description paper](https://github.com/tanwirzaman/LangCode_comp/issues/5)** — after test-phase participation and results.
 
 ## Official references
 
