@@ -9,11 +9,10 @@ for epoch evaluation. No dev-test or test records are loaded by this script.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import importlib.metadata
 import json
 import platform
-import re
-import subprocess
 import sys
 import time
 from functools import partial
@@ -128,21 +127,25 @@ def official_dev_score(
 ) -> tuple[str, dict[str, float]]:
     prediction_path = work_dir / "dev_predictions.csv"
     pd.DataFrame({"id": ids, "label": labels}).to_csv(prediction_path, index=False)
-    result = subprocess.run(
-        [sys.executable, str(scorer), "--score", str(prediction_path), str(dev_csv)],
-        check=True,
-        capture_output=True,
-        text=True,
+    # Load the provided scorer module in-process. Besides avoiding a fragile
+    # child-process launch under Windows application-control policies, this
+    # calls the exact same scorer functions as its --score CLI path.
+    spec = importlib.util.spec_from_file_location("langcode_official_scorer", scorer)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Could not load official scorer: {scorer}")
+    scorer_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(scorer_module)
+    predictions = scorer_module.read_submission(str(prediction_path))
+    gold = scorer_module.read_labeled(str(dev_csv))
+    metric_values = scorer_module.safety_scores(predictions, gold)
+    missing, unknown = scorer_module.coverage(predictions, gold)
+    safety = float(metric_values["score"])
+    unsafe_recall = float(metric_values["unsafe_recall"])
+    safe_recall = float(metric_values["safe_recall"])
+    output = (
+        f"Safety Score {safety:.2f} | R_U (unsafe recall) {unsafe_recall:.2f} | "
+        f"R_S (safe recall) {safe_recall:.2f} | missing {missing}, unknown ids {unknown}"
     )
-    output = result.stdout.strip()
-    match = re.search(
-        r"Safety Score ([\d.]+) \| R_U \(unsafe recall\) ([\d.]+) \| "
-        r"R_S \(safe recall\) ([\d.]+)",
-        output,
-    )
-    if not match:
-        raise RuntimeError(f"Could not parse official scorer output: {output}")
-    safety, unsafe_recall, safe_recall = map(float, match.groups())
     return output, {
         "safety_score": safety,
         "unsafe_recall": unsafe_recall,
