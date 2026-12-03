@@ -15,7 +15,6 @@ import io
 import os
 import subprocess
 import sys
-import tempfile
 import zipfile
 from pathlib import Path
 
@@ -44,8 +43,6 @@ def parse_args() -> argparse.Namespace:
     args = parser.parse_args()
     if args.batch_size < 1:
         parser.error("--batch-size must be at least 1")
-    if args.output_dir is None:
-        args.output_dir = REPOSITORY_ROOT / "outputs" / "submissions" / args.split
     return args
 
 
@@ -58,22 +55,38 @@ def main() -> int:
     config_path = resolve_path(args.config)
     with config_path.open("r", encoding="utf-8") as stream:
         config = yaml.safe_load(stream)
+    if args.output_dir is None:
+        default_name = "xlm-roberta-base-seed43"
+        config_name = str(config.get("name", config_path.stem))
+        folder = args.split if config_name == default_name else f"{args.split}-{config_name}"
+        args.output_dir = REPOSITORY_ROOT / "outputs" / "submissions" / folder
 
     label_to_id = config["classification"]["label_to_id"]
     if label_to_id != {"S": 0, "U": 1}:
         raise ValueError(f"Expected label map {{'S': 0, 'U': 1}}, found {label_to_id!r}")
-    threshold = float(config["classification"]["threshold"])
+    threshold = float(
+        config.get("ensemble", {}).get(
+            "threshold",
+            config["classification"].get("threshold"),
+        )
+    )
     if not 0.0 <= threshold <= 1.0:
         raise ValueError("The configured unsafe threshold must be between 0 and 1")
     max_length = int(config["model"]["max_length"])
     if max_length < 1:
         raise ValueError("Configured max_length must be positive")
 
-    checkpoint = args.model_dir or resolve_path(Path(config["model"]["local_checkpoint"]))
-    if not checkpoint.is_dir():
-        raise FileNotFoundError(f"Local model checkpoint not found: {checkpoint}")
+    model_specs = config.get("models") or [config["model"]]
+    if args.model_dir:
+        if len(model_specs) != 1:
+            raise ValueError("--model-dir can override only a single-checkpoint config")
+        model_specs = [{**model_specs[0], "local_checkpoint": str(args.model_dir)}]
+    checkpoints = [resolve_path(Path(spec["local_checkpoint"])) for spec in model_specs]
+    missing = [str(path) for path in checkpoints if not path.is_dir()]
+    if missing:
+        raise FileNotFoundError(f"Local model checkpoint(s) not found: {', '.join(missing)}")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    seed = int(config["training"]["seed"])
+    seed = int(config.get("training", {}).get("seed", 43))
     set_seed(seed)
     torch.use_deterministic_algorithms(True)
     torch.backends.cudnn.deterministic = True
@@ -81,39 +94,55 @@ def main() -> int:
     if torch.cuda.is_available():
         torch.backends.cuda.matmul.allow_tf32 = False
 
-    tokenizer = AutoTokenizer.from_pretrained(checkpoint, local_files_only=True)
-    model = AutoModelForSequenceClassification.from_pretrained(
-        checkpoint,
-        local_files_only=True,
-        attn_implementation="eager",
-    )
-    if model.config.num_labels != 2:
-        raise ValueError(f"Expected a two-class checkpoint, found {model.config.num_labels} labels")
-    model.to(device)
-    model.eval()
-
     records = load_predictions(args.split, args.data_dir)
     expected_rows = EXPECTED_ROWS[args.split]
     if len(records) != expected_rows:
         raise ValueError(f"Expected {expected_rows} {args.split} rows, found {len(records)}")
 
-    predictions: list[str] = []
+    summed_unsafe_probabilities = [0.0] * len(records)
     amp_enabled = device.type == "cuda" and bool(config["training"].get("fp16", False))
-    with torch.inference_mode():
-        for start in range(0, len(records), args.batch_size):
-            batch = records[start : start + args.batch_size]
-            encoded = tokenizer(
-                [record.prompt for record in batch],
-                truncation=True,
-                max_length=max_length,
-                padding=True,
-                return_tensors="pt",
-            )
-            encoded = {name: tensor.to(device) for name, tensor in encoded.items()}
-            with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=amp_enabled):
-                logits = model(**encoded).logits
-            unsafe_probabilities = logits.float().softmax(dim=-1)[:, label_to_id["U"]]
-            predictions.extend("U" if p >= threshold else "S" for p in unsafe_probabilities.cpu().tolist())
+    for model_index, (model_spec, checkpoint) in enumerate(zip(model_specs, checkpoints, strict=True), start=1):
+        tokenizer = AutoTokenizer.from_pretrained(checkpoint, local_files_only=True)
+        model = AutoModelForSequenceClassification.from_pretrained(
+            checkpoint,
+            local_files_only=True,
+            attn_implementation="eager",
+        )
+        if model.config.num_labels != 2:
+            raise ValueError(f"Expected a two-class checkpoint at {checkpoint}, found {model.config.num_labels} labels")
+        configured_labels = {str(label): int(index) for label, index in model.config.label2id.items()}
+        if configured_labels != label_to_id:
+            raise ValueError(f"Checkpoint label map mismatch at {checkpoint}: {configured_labels}")
+        model.to(device)
+        model.eval()
+        model_probabilities: list[float] = []
+        with torch.inference_mode():
+            for start in range(0, len(records), args.batch_size):
+                batch = records[start : start + args.batch_size]
+                encoded = tokenizer(
+                    [record.prompt for record in batch],
+                    truncation=True,
+                    max_length=max_length,
+                    padding=True,
+                    return_tensors="pt",
+                )
+                encoded = {name: tensor.to(device) for name, tensor in encoded.items()}
+                with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=amp_enabled):
+                    logits = model(**encoded).logits
+                unsafe_probabilities = logits.float().softmax(dim=-1)[:, label_to_id["U"]]
+                model_probabilities.extend(unsafe_probabilities.cpu().tolist())
+        if len(model_probabilities) != len(records):
+            raise RuntimeError(f"Internal error: model {model_index} prediction count differs from input rows")
+        summed_unsafe_probabilities = [
+            total + probability
+            for total, probability in zip(summed_unsafe_probabilities, model_probabilities, strict=True)
+        ]
+        del model, tokenizer
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+    mean_unsafe_probabilities = [probability / len(model_specs) for probability in summed_unsafe_probabilities]
+    predictions = ["U" if probability >= threshold else "S" for probability in mean_unsafe_probabilities]
 
     if len(predictions) != len(records):
         raise RuntimeError("Internal error: prediction count does not match input rows")
@@ -158,7 +187,7 @@ def main() -> int:
         csv_tmp.unlink(missing_ok=True)
         zip_tmp.unlink(missing_ok=True)
 
-    print(f"Split: {args.split} ({len(records)} prompts); device: {device}; seed: {seed}")
+    print(f"Split: {args.split} ({len(records)} prompts); models: {len(model_specs)}; device: {device}; seed: {seed}")
     print(f"Threshold: {threshold:.4f}; batch size: {args.batch_size}; max length: {max_length}")
     print(f"CSV: {csv_path}")
     print(f"ZIP: {zip_path}")

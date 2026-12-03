@@ -1,0 +1,41 @@
+# Experimental four-model soft-voting candidate, screened using dev probabilities.
+# Do not treat the dev score as an estimate of final test performance.
+name: multilingual-mean-four
+task: langcode-2027-shared-task-2
+
+models:
+  - name: xlm-roberta-seed42
+    local_checkpoint: models/xlm-roberta-base-256
+  - name: xlm-roberta-seed43
+    local_checkpoint: models/xlm-roberta-base-256-seed43
+  - name: mbert-seed42
+    local_checkpoint: models/mbert-cased-256
+  - name: mbert-seed43
+    local_checkpoint: models/mbert-cased-256-seed43
+
+model:
+  max_length: 256
+  input_field: prompt
+
+ensemble:
+  method: arithmetic_mean_of_unsafe_probabilities
+  threshold: 0.46
+
+classification:
+  label_to_id:
+    S: 0
+    U: 1
+  prediction_rule: predict U when mean p_unsafe >= threshold
+
+training:
+  seed: 43
+  fp16: true
+
+selection:
+  split: dev
+  metric: safety_score
+  full_dev_safety_score: 76.84
+  threshold: 0.46
+  threshold_only_cv_folds: 5
+  threshold_only_cv_safety_mean: 76.42
+  note: Exploratory dev-only estimate; practice submission required to assess transfer.

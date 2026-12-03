@@ -176,6 +176,16 @@ To prepare the final submission after the organizers release `test.csv` (schedul
 
 The test output is written under `outputs/submissions/test/`. Both `outputs/` and `models/` are Git-ignored, so generated predictions, archives, and model weights stay local. The first completed dev-test run produced 10,000 rows (4,908 `S`, 5,092 `U`); the official scorer reported 0 missing IDs, 0 unknown IDs, and “The file is ready to upload.” A second run produced the same CSV SHA-256, `6162ab2ad52948bdcbbc7a3cd498bd5d4980c241d279185d688f3611bdaad56d`.
 
+### Experimental multilingual probability ensemble
+
+`scripts/evaluate_ensembles.py` compares the saved multilingual dev probabilities using exact ID alignment and five-fold threshold-only validation. The four-run probability mean reached 76.84 on full dev at threshold 0.46 and 76.42 ± 1.23 across fold evaluations, versus 75.10 and 74.52 ± 0.96 for XLM-R seed 43. These are exploratory dev results. See [reports/ensemble-analysis.md](reports/ensemble-analysis.md) and [configs/candidate-multilingual-ensemble.yaml](configs/candidate-multilingual-ensemble.yaml). The dev-test ensemble command is:
+
+```powershell
+.venv\Scripts\python.exe scripts\create_submission.py --config configs\candidate-multilingual-ensemble.yaml --split devtest
+```
+
+It is intended to write under `outputs/submissions/devtest-multilingual-mean-four/` and run the official scorer check before publishing the archive. The ensemble still needs a dev-test practice result before it can replace the current candidate.
+
 ## Competition submission tracking
 
 The dev-test archive passed local validation and was submitted to CodaBench. The user-provided leaderboard row records Safety Score **76.88**, unsafe recall **89.36**, safe recall **87.52**, and rank **38**. The final 30,000-row test file is scheduled for Jan 8, 2027, and labels are due Jan 24 at 11:59 PM AoE. See [reports/submission-readiness.md](reports/submission-readiness.md) for the practice artifact hash, exact finalization steps, restrictions, and a score/result ledger. Recheck the [official schedule](https://langcode2027.github.io/task2/) before the test phase because dates may change.
@@ -216,7 +226,7 @@ This order is saved to make the dependencies visible:
 3. **[x #6 Evaluate multilingual robustness and tune for Safety Score](https://github.com/tanwirzaman/LangCode_comp/issues/6)** — complete; variants, thresholds, seed runs, script slices, and selected candidate are documented.
 4. **[x #1 Confirm the official CodaBench submission schema](https://github.com/tanwirzaman/LangCode_comp/issues/1)** — complete; the official starter archive, CSV fields, coverage check, and ID semantics are documented above.
 5. **[x #7 Build deterministic inference and validated submission packaging](https://github.com/tanwirzaman/LangCode_comp/issues/7)** — complete; the local-only inference script preserves IDs/order, writes the official ZIP shape, and gates output on the official scorer check.
-6. **[#9 Screen multilingual probability ensembles with cross-validated thresholds](https://github.com/tanwirzaman/LangCode_comp/issues/9)** — next; reuse saved multilingual dev probabilities to evaluate soft-voting with a fold-based threshold protocol.
+6. **[#9 Screen multilingual probability ensembles with cross-validated thresholds](https://github.com/tanwirzaman/LangCode_comp/issues/9)** — in progress; the reproducible dev-only evaluator and ensemble config/report are ready; dev-test inference and practice validation remain.
 7. **[#10 Test a 512-token XLM-R context ablation](https://github.com/tanwirzaman/LangCode_comp/issues/10)** — controlled context-length comparison against the selected 256-token model.
 8. **[#11 Measure multilingual model seed stability and ensemble value](https://github.com/tanwirzaman/LangCode_comp/issues/11)** — train additional seeds and quantify variability before selecting a final model.
 9. **[#12 Audit dev errors and test compliant training-only augmentation](https://github.com/tanwirzaman/LangCode_comp/issues/12)** — focus on safe/unsafe confusions and improve the training data without using held-out prompts.
