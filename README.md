@@ -242,8 +242,14 @@ This order is saved to make the dependencies visible:
 7. **[x #10 Test a 512-token XLM-R context ablation](https://github.com/tanwirzaman/LangCode_comp/issues/10)** — controlled comparison and dev-test format check complete; 512 tokens is promising but not yet shown to be a repeatable improvement.
 8. **[x #11 Measure multilingual model seed stability and ensemble value](https://github.com/tanwirzaman/LangCode_comp/issues/11)** — five XLM-R and two mBERT seeds, same-family means, and the existing four-run ensemble compared on shared dev rows and folds; no new submission selected.
 9. **[x #12 Audit dev errors and test compliant training-only augmentation](https://github.com/tanwirzaman/LangCode_comp/issues/12)** — aggregate-only error audit and paired train-only oversampling experiment complete; improvement was inconsistent, so augmentation was not selected.
-10. **[#4 Practice on dev-test and prepare the final test submission](https://github.com/tanwirzaman/LangCode_comp/issues/4)** — in progress; dev-test submission and score/recalls are recorded, final test phase remains pending. Progress is tracked in [reports/submission-readiness.md](reports/submission-readiness.md).
-11. **[#5 Prepare the Shared Task 2 system description paper](https://github.com/tanwirzaman/LangCode_comp/issues/5)** — after test-phase participation and results.
+10. **[#13 Audit four-model ensemble errors and identify the safe-recall gap](https://github.com/tanwirzaman/LangCode_comp/issues/13)** — diagnose the submitted ensemble on labeled dev data; keep prompt text and IDs out of tracked outputs.
+11. **[#14 Build retrained out-of-fold evaluation for model comparisons](https://github.com/tanwirzaman/LangCode_comp/issues/14)** — establish a shared stratified fold/seed protocol with models retrained outside each held-out fold.
+12. **[#15 Test whether 512-token context improves the multilingual ensemble](https://github.com/tanwirzaman/LangCode_comp/issues/15)** — compare longer context and any 256/512 blend using issue #14's folds.
+13. **[#16 Screen an additional multilingual encoder against the current ensemble](https://github.com/tanwirzaman/LangCode_comp/issues/16)** — compare one distinct encoder on the same folds and only ensemble it if it adds reliable value.
+14. **[#17 Evaluate carefully verified train-only intent augmentation](https://github.com/tanwirzaman/LangCode_comp/issues/17)** — investigate audit-driven training examples; stop if labels cannot be reliably reviewed.
+15. **[#18 Select and calibrate a final candidate using out-of-fold predictions](https://github.com/tanwirzaman/LangCode_comp/issues/18)** — lock model and threshold using OOF evidence, then confirm once on dev.
+16. **[#4 Practice on dev-test and prepare the final test submission](https://github.com/tanwirzaman/LangCode_comp/issues/4)** — record any controlled practice check after issue #18; final test phase remains pending. Progress is tracked in [reports/submission-readiness.md](reports/submission-readiness.md).
+17. **[#5 Prepare the Shared Task 2 system description paper](https://github.com/tanwirzaman/LangCode_comp/issues/5)** — after test-phase participation and results.
 
 ## Official references
 
