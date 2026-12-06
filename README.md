@@ -200,7 +200,7 @@ Issue #12 audited false positives and false negatives for the seed-43 XLM-R cand
 
 ## Competition submission tracking
 
-The dev-test archive passed local validation and was submitted to CodaBench. The user-provided leaderboard row records Safety Score **76.88**, unsafe recall **89.36**, safe recall **87.52**, and rank **38**. The final 30,000-row test file is scheduled for Jan 8, 2027, and labels are due Jan 24 at 11:59 PM AoE. See [reports/submission-readiness.md](reports/submission-readiness.md) for the practice artifact hash, exact finalization steps, restrictions, and a score/result ledger. Recheck the [official schedule](https://langcode2027.github.io/task2/) before the test phase because dates may change.
+The seed-43 XLM-R dev-test submission scored **76.88** (R_U 89.36, R_S 87.52). The user later reported a **77.66** practice score (R_U 93.08, R_S 84.58) after receiving the locally validated four-model mBERT/XLM-R ensemble archive; its dev-test ZIP and CSV hashes are recorded in [reports/submission-readiness.md](reports/submission-readiness.md). The final 30,000-row test file is scheduled for Jan 8, 2027, and labels are due Jan 24 at 11:59 PM AoE. Recheck the [official schedule](https://langcode2027.github.io/task2/) before the test phase because dates may change.
 
 ## Project layout
 
@@ -238,7 +238,7 @@ This order is saved to make the dependencies visible:
 3. **[x #6 Evaluate multilingual robustness and tune for Safety Score](https://github.com/tanwirzaman/LangCode_comp/issues/6)** — complete; variants, thresholds, seed runs, script slices, and selected candidate are documented.
 4. **[x #1 Confirm the official CodaBench submission schema](https://github.com/tanwirzaman/LangCode_comp/issues/1)** — complete; the official starter archive, CSV fields, coverage check, and ID semantics are documented above.
 5. **[x #7 Build deterministic inference and validated submission packaging](https://github.com/tanwirzaman/LangCode_comp/issues/7)** — complete; the local-only inference script preserves IDs/order, writes the official ZIP shape, and gates output on the official scorer check.
-6. **[#9 Screen multilingual probability ensembles with cross-validated thresholds](https://github.com/tanwirzaman/LangCode_comp/issues/9)** — in progress; the reproducible dev-only evaluator and ensemble config/report are ready; dev-test inference and practice validation remain.
+6. **[x #9 Screen multilingual probability ensembles with cross-validated thresholds](https://github.com/tanwirzaman/LangCode_comp/issues/9)** — four-model mean passed local format/coverage validation; user-reported practice score is 77.66 (R_U 93.08, R_S 84.58), above the earlier 76.88.
 7. **[x #10 Test a 512-token XLM-R context ablation](https://github.com/tanwirzaman/LangCode_comp/issues/10)** — controlled comparison and dev-test format check complete; 512 tokens is promising but not yet shown to be a repeatable improvement.
 8. **[x #11 Measure multilingual model seed stability and ensemble value](https://github.com/tanwirzaman/LangCode_comp/issues/11)** — five XLM-R and two mBERT seeds, same-family means, and the existing four-run ensemble compared on shared dev rows and folds; no new submission selected.
 9. **[x #12 Audit dev errors and test compliant training-only augmentation](https://github.com/tanwirzaman/LangCode_comp/issues/12)** — aggregate-only error audit and paired train-only oversampling experiment complete; improvement was inconsistent, so augmentation was not selected.
