@@ -1,0 +1,69 @@
+{
+  "name": "retrained-oof-multilingual-four",
+  "folds": 5,
+  "fold_seed": 17,
+  "threshold_grid": {
+    "minimum": 0.2,
+    "maximum": 0.8,
+    "step": 0.01
+  },
+  "training": {
+    "epochs": 2,
+    "learning_rate": 0.00002,
+    "warmup_ratio": 0.06,
+    "weight_decay": 0.01,
+    "eval_batch_size": 128
+  },
+  "members": [
+    {
+      "name": "xlmr_seed42",
+      "model_id": "FacebookAI/xlm-roberta-base",
+      "revision": "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089",
+      "max_length": 256,
+      "seed": 42,
+      "train_batch_size": 16,
+      "gradient_accumulation_steps": 2,
+      "dev_probabilities": "outputs/xlm-roberta-base-256/dev_probabilities.csv"
+    },
+    {
+      "name": "xlmr_seed43",
+      "model_id": "FacebookAI/xlm-roberta-base",
+      "revision": "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089",
+      "max_length": 256,
+      "seed": 43,
+      "train_batch_size": 16,
+      "gradient_accumulation_steps": 2,
+      "dev_probabilities": "outputs/xlm-roberta-base-256-seed43/dev_probabilities.csv"
+    },
+    {
+      "name": "mbert_seed42",
+      "model_id": "google-bert/bert-base-multilingual-cased",
+      "revision": "3f076fdb1ab68d5b2880cb87a0886f315b8146f8",
+      "max_length": 256,
+      "seed": 42,
+      "train_batch_size": 32,
+      "gradient_accumulation_steps": 1,
+      "dev_probabilities": "outputs/mbert-cased-256/dev_probabilities.csv"
+    },
+    {
+      "name": "mbert_seed43",
+      "model_id": "google-bert/bert-base-multilingual-cased",
+      "revision": "3f076fdb1ab68d5b2880cb87a0886f315b8146f8",
+      "max_length": 256,
+      "seed": 43,
+      "train_batch_size": 32,
+      "gradient_accumulation_steps": 1,
+      "dev_probabilities": "outputs/mbert-cased-256-seed43/dev_probabilities.csv"
+    }
+  ],
+  "candidates": [
+    {"name": "xlmr_seed42", "members": ["xlmr_seed42"]},
+    {"name": "xlmr_seed43", "members": ["xlmr_seed43"]},
+    {"name": "mbert_seed42", "members": ["mbert_seed42"]},
+    {"name": "mbert_seed43", "members": ["mbert_seed43"]},
+    {
+      "name": "mean_four_multilingual",
+      "members": ["xlmr_seed42", "xlmr_seed43", "mbert_seed42", "mbert_seed43"]
+    }
+  ]
+}
