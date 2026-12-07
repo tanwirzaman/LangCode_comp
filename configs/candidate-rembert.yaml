@@ -1,0 +1,49 @@
+# Locked final development candidate selected in issue #18.
+# The checkpoint is generated locally from train.csv only and is Git-ignored.
+name: rembert-seed43-final
+task: langcode-2027-shared-task-2
+
+model:
+  name: google/rembert
+  source_revision: 65da5133da36e29dfca67d4f0dd9f7f9db21b563
+  local_checkpoint: models/rembert-seed43-final
+  max_length: 256
+  input_field: prompt
+
+classification:
+  label_to_id:
+    S: 0
+    U: 1
+  threshold: 0.43
+  prediction_rule: predict U when p_unsafe >= threshold
+
+training:
+  seed: 43
+  epochs: 2
+  learning_rate: 0.00002
+  warmup_ratio: 0.06
+  weight_decay: 0.01
+  train_batch_size: 4
+  gradient_accumulation_steps: 8
+  effective_train_batch_size: 32
+  gradient_checkpointing: true
+  fp16: true
+
+selection:
+  source: issue-14/15/16 matched five-fold train OOF comparison
+  metric: safety_score
+  threshold_grid: 0.20-0.80 step 0.01
+  threshold: 0.43
+  oof_safety_score: 81.00
+  oof_unsafe_recall: 95.15
+  oof_safe_recall: 85.85
+  threshold_cv_safety_mean: 81.00
+  threshold_cv_safety_sd: 1.05
+  dev_confirmation_safety_score: 80.90
+  dev_confirmation_unsafe_recall: 95.22
+  dev_confirmation_safe_recall: 85.68
+
+inference:
+  device_precision: fp16 when CUDA is available
+  batch_size: 4
+  deterministic: true

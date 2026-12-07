@@ -1,9 +1,11 @@
-"""Reproduce the official BERT-base Task 2 starter baseline.
+"""Reproduce the Task 2 starter baseline or fit a train-only checkpoint.
 
 The defaults mirror the released notebook: bert-base-uncased, 256-token
 truncation, two epochs, train batch size 32, learning rate 2e-5, 6% warmup,
 seed 42, and fp16 when CUDA is available. Train is used for fitting and dev
-for epoch evaluation. No dev-test or test records are loaded by this script.
+for epoch evaluation. ``--train-only`` skips all dev and scorer loading, for
+example when fitting a previously selected final candidate. No dev-test or
+test records are loaded by this script.
 """
 
 from __future__ import annotations
@@ -84,6 +86,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--weight-decay", type=float, default=0.01)
     parser.add_argument("--threshold", type=float, default=0.5)
     parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument(
+        "--gradient-checkpointing",
+        action="store_true",
+        help="trade training speed for lower activation memory",
+    )
+    parser.add_argument(
+        "--train-only",
+        action="store_true",
+        help="fit and save on train without loading or evaluating dev",
+    )
     args = parser.parse_args()
     if args.model_revision is None:
         args.model_revision = MODEL_REVISIONS.get(args.model_id)
@@ -164,24 +176,31 @@ def main() -> int:
     train_csv = args.train_csv.resolve() if args.train_csv else data_dir / "train.csv"
     dev_csv = data_dir / "dev.csv"
     scorer = data_dir / "scorer" / "score.py"
-    for required in (train_csv, dev_csv, scorer):
+    required_files = (train_csv,) if args.train_only else (train_csv, dev_csv, scorer)
+    for required in required_files:
         if not required.is_file():
             raise SystemExit(f"Required file is missing: {required}")
 
     # Match the starter notebook's CSV parsing and keep all prompts out of logs.
     read = lambda path: pd.read_csv(path, dtype=str, keep_default_na=False)
-    train, dev = read(train_csv), read(dev_csv)
+    train = read(train_csv)
+    dev = None if args.train_only else read(dev_csv)
     args.model_dir.mkdir(parents=True, exist_ok=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)
 
     device_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
     print(f"Device: {device_name}", flush=True)
-    print(f"Train rows: {len(train):,}; dev rows: {len(dev):,}", flush=True)
+    dev_count = "not loaded" if dev is None else f"{len(dev):,}"
+    print(f"Train rows: {len(train):,}; dev rows: {dev_count}", flush=True)
 
     load_kwargs = {"revision": args.model_revision} if args.model_revision else {}
     tokenizer = AutoTokenizer.from_pretrained(args.model_id, **load_kwargs)
     train_dataset = as_dataset(train, tokenizer, with_labels=True, max_length=args.max_length)
-    dev_dataset = as_dataset(dev, tokenizer, with_labels=True, max_length=args.max_length)
+    dev_dataset = (
+        as_dataset(dev, tokenizer, with_labels=True, max_length=args.max_length)
+        if dev is not None
+        else None
+    )
     # The starter notebook only passes seed through TrainingArguments, which
     # seeds the training loop after the classification head is initialized.
     # Seed here too so the randomly initialized head is repeatable.
@@ -206,10 +225,11 @@ def main() -> int:
         per_device_eval_batch_size=args.eval_batch_size,
         gradient_accumulation_steps=args.gradient_accumulation_steps,
         fp16=torch.cuda.is_available(),
-        eval_strategy="epoch",
+        eval_strategy="no" if args.train_only else "epoch",
         save_strategy="no",
         logging_steps=100,
         report_to="none",
+        gradient_checkpointing=args.gradient_checkpointing,
         seed=args.seed,
     )
     trainer = Trainer(
@@ -218,7 +238,11 @@ def main() -> int:
         train_dataset=train_dataset,
         eval_dataset=dev_dataset,
         data_collator=DataCollatorWithPadding(tokenizer),
-        compute_metrics=partial(compute_dev_metrics, threshold=args.threshold),
+        compute_metrics=(
+            None
+            if args.train_only
+            else partial(compute_dev_metrics, threshold=args.threshold)
+        ),
     )
 
     started = time.perf_counter()
@@ -235,14 +259,17 @@ def main() -> int:
         if "eval_safety" in item
     ]
 
-    probabilities = unsafe_probabilities(trainer.predict(dev_dataset).predictions)
-    final_labels = np.where(probabilities >= args.threshold, "U", "S")
-    scorer_output, official_metrics = official_dev_score(
-        dev["id"], final_labels, dev_csv, scorer, args.report.parent
-    )
-    pd.DataFrame(
-        {"id": dev["id"], "label": dev["label"], "p_unsafe": probabilities}
-    ).to_csv(args.report.parent / "dev_probabilities.csv", index=False)
+    scorer_output = None
+    official_metrics = None
+    if not args.train_only:
+        probabilities = unsafe_probabilities(trainer.predict(dev_dataset).predictions)
+        final_labels = np.where(probabilities >= args.threshold, "U", "S")
+        scorer_output, official_metrics = official_dev_score(
+            dev["id"], final_labels, dev_csv, scorer, args.report.parent
+        )
+        pd.DataFrame(
+            {"id": dev["id"], "label": dev["label"], "p_unsafe": probabilities}
+        ).to_csv(args.report.parent / "dev_probabilities.csv", index=False)
     trainer.save_model(str(args.model_dir))
     tokenizer.save_pretrained(args.model_dir)
 
@@ -256,7 +283,8 @@ def main() -> int:
         "model_parameters": parameter_count,
         "train_rows": len(train),
         "train_csv": str(train_csv),
-        "dev_rows": len(dev),
+        "dev_rows": len(dev) if dev is not None else None,
+        "train_only": args.train_only,
         "settings": {
             "max_length": args.max_length,
             "epochs": args.epochs,
@@ -270,6 +298,7 @@ def main() -> int:
             "threshold": args.threshold,
             "seed": args.seed,
             "fp16": torch.cuda.is_available(),
+            "gradient_checkpointing": args.gradient_checkpointing,
         },
         "environment": {
             "python": platform.python_version(),
@@ -288,7 +317,8 @@ def main() -> int:
         "model_dir": str(args.model_dir.resolve()),
     }
     args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print("\nOfficial scorer:", scorer_output, flush=True)
+    if scorer_output is not None:
+        print("\nOfficial scorer:", scorer_output, flush=True)
     print(f"Training time: {training_seconds / 60:.2f} minutes", flush=True)
     print(f"Model saved to: {args.model_dir.resolve()}", flush=True)
     print(f"Run report saved to: {args.report.resolve()}", flush=True)
