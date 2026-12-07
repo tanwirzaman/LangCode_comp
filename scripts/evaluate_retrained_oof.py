@@ -215,6 +215,7 @@ def train_member_fold(
         logging_strategy="no",
         report_to="none",
         disable_tqdm=True,
+        gradient_checkpointing=bool(training.get("gradient_checkpointing", False)),
         seed=member["seed"],
         data_seed=member["seed"],
     )

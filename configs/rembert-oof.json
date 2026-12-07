@@ -1,0 +1,43 @@
+{
+  "name": "rembert-oof-seed43",
+  "folds": 5,
+  "fold_seed": 17,
+  "threshold_grid": {
+    "minimum": 0.2,
+    "maximum": 0.8,
+    "step": 0.01
+  },
+  "training": {
+    "epochs": 2,
+    "learning_rate": 0.00002,
+    "warmup_ratio": 0.06,
+    "weight_decay": 0.01,
+    "eval_batch_size": 4,
+    "gradient_checkpointing": true
+  },
+  "member": {
+    "name": "rembert_seed43",
+    "model_id": "google/rembert",
+    "revision": "65da5133da36e29dfca67d4f0dd9f7f9db21b563",
+    "max_length": 256,
+    "seed": 43,
+    "train_batch_size": 4,
+    "gradient_accumulation_steps": 8
+  },
+  "baseline": {
+    "oof_members": [
+      "xlmr_seed42",
+      "xlmr_seed43",
+      "mbert_seed42",
+      "mbert_seed43"
+    ],
+    "dev_probabilities": [
+      "outputs/xlm-roberta-base-256/dev_probabilities.csv",
+      "outputs/xlm-roberta-base-256-seed43/dev_probabilities.csv",
+      "outputs/mbert-cased-256/dev_probabilities.csv",
+      "outputs/mbert-cased-256-seed43/dev_probabilities.csv"
+    ],
+    "oof_directory": "outputs/retrained-oof-multilingual-four"
+  },
+  "disagreement_threshold": 0.05
+}
