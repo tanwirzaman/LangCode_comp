@@ -1,0 +1,36 @@
+{
+  "name": "context-512-oof",
+  "folds": 5,
+  "fold_seed": 17,
+  "threshold_grid": {
+    "minimum": 0.2,
+    "maximum": 0.8,
+    "step": 0.01
+  },
+  "training": {
+    "epochs": 2,
+    "learning_rate": 0.00002,
+    "warmup_ratio": 0.06,
+    "weight_decay": 0.01,
+    "eval_batch_size": 32
+  },
+  "member": {
+    "name": "xlmr_512_seed43",
+    "model_id": "FacebookAI/xlm-roberta-base",
+    "revision": "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089",
+    "max_length": 512,
+    "seed": 43,
+    "train_batch_size": 8,
+    "gradient_accumulation_steps": 4,
+    "dev_probabilities": "outputs/xlm-roberta-base-512-seed43/dev_probabilities.csv"
+  },
+  "baseline": {
+    "oof_probabilities": "outputs/retrained-oof-multilingual-four/candidate_oof/mean_four_multilingual.csv",
+    "members": [
+      "outputs/xlm-roberta-base-256/dev_probabilities.csv",
+      "outputs/xlm-roberta-base-256-seed43/dev_probabilities.csv",
+      "outputs/mbert-cased-256/dev_probabilities.csv",
+      "outputs/mbert-cased-256-seed43/dev_probabilities.csv"
+    ]
+  }
+}
